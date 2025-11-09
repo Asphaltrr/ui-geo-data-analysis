@@ -135,7 +135,7 @@ const fadeInUp = {
   visible: { opacity: 1, y: 0 },
 };
 
-const PARCELLES_GEOJSON_PATH = "data/parcelles_clean.geojson";
+const PARCELLES_GEOJSON_PATH = "data/clean/parcelles_clean.geojson";
 
 export default function DashboardPage(): JSX.Element {
   const globalStatsResponse = useDisplayData<GlobalStats>("global_stats");
