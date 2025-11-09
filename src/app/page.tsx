@@ -22,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { ParcelleMap } from "@/components/map/ParcelleMap";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/StatCard";
 import { useDisplayData } from "@/hooks/useDisplayData";
@@ -133,6 +134,8 @@ const fadeInUp = {
   hidden: { opacity: 0, y: 12 },
   visible: { opacity: 1, y: 0 },
 };
+
+const PARCELLES_GEOJSON_PATH = "data/parcelles_clean.geojson";
 
 export default function DashboardPage(): JSX.Element {
   const globalStatsResponse = useDisplayData<GlobalStats>("global_stats");
@@ -816,6 +819,26 @@ export default function DashboardPage(): JSX.Element {
                 </p>
               )}
             </div>
+          </CardContent>
+        </Card>
+      </motion.section>
+
+      <motion.section
+        variants={fadeInUp}
+        initial="hidden"
+        animate="visible"
+        transition={{ duration: 0.6, delay: 0.3 }}
+        className="grid gap-6"
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle>Cartographie des parcelles nettoyées</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Source&nbsp;: {PARCELLES_GEOJSON_PATH} (FastAPI /data)
+            </p>
+          </CardHeader>
+          <CardContent>
+            <ParcelleMap geojsonPath={PARCELLES_GEOJSON_PATH} height={520} />
           </CardContent>
         </Card>
       </motion.section>
