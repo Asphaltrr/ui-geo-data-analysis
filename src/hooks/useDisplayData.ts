@@ -1,29 +1,56 @@
 "use client";
 
 import { useMemo } from "react";
-
 import {
-  useDataFetcher,
-  type UseDataFetcherOptions,
-  type UseDataFetcherResult,
-} from "@/components/ui/useDataFetcher";
+  useQuery,
+  type UseQueryOptions,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 
-const DEFAULT_API_BASE = process.env.NEXT_PUBLIC_FASTAPI_URL ?? "http://localhost:8000";
+const DEFAULT_API_BASE =
+  process.env.NEXT_PUBLIC_FASTAPI_URL ?? "http://localhost:8000";
+
+type DisplayQueryOptions<TPayload> = Omit<
+  UseQueryOptions<TPayload, Error>,
+  "queryKey" | "queryFn"
+> & {
+  refetchInterval?: number;
+};
+
+type DisplayQueryResult<TPayload> = UseQueryResult<TPayload, Error> & {
+  endpoint: string;
+  loading: boolean;
+  error: string | null;
+};
 
 export function useDisplayData<TPayload = unknown>(
   key: string,
-  options?: Omit<UseDataFetcherOptions<TPayload>, "url" | "format">,
-): UseDataFetcherResult<TPayload> & { endpoint: string } {
+  options?: DisplayQueryOptions<TPayload>,
+): DisplayQueryResult<TPayload> {
   const endpoint = useMemo(
     () => `${DEFAULT_API_BASE.replace(/\/$/, "")}/display/by-key/${key}`,
     [key],
   );
 
-  const result = useDataFetcher<TPayload>({
-    url: endpoint,
-    format: "json",
+  const query = useQuery<TPayload, Error>({
+    queryKey: ["display", key],
+    queryFn: async () => {
+      const response = await fetch(endpoint, { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} - ${response.statusText}`);
+      }
+      return (await response.json()) as TPayload;
+    },
+    refetchInterval: options?.refetchInterval ?? 30_000,
+    staleTime: options?.staleTime ?? 60_000,
+    enabled: options?.enabled ?? true,
     ...options,
   });
 
-  return { ...result, endpoint };
+  return {
+    ...query,
+    endpoint,
+    loading: query.isLoading,
+    error: query.error?.message ?? null,
+  };
 }
