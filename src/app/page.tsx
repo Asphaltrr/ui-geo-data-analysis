@@ -137,7 +137,7 @@ const fadeInUp = {
 
 const PARCELLES_GEOJSON_PATH = "data/clean/parcelles_clean.geojson";
 
-export default function DashboardPage(): JSX.Element {
+export default function DashboardPage(): React.ReactNode {
   const globalStatsResponse = useDisplayData<GlobalStats>("global_stats");
   const resumeResponse = useDisplayData<ResumeAnomaliesEntry[]>("resume_anomalies");
   const coopResponse = useDisplayData<CoopSummary[]>("synthese_coherence_coop");
@@ -175,7 +175,7 @@ export default function DashboardPage(): JSX.Element {
       description: "global_stats.total_producteurs",
       icon: <Users2 className="h-4 w-4 text-muted-foreground" />,
       loading: globalStatsResponse.loading,
-      error: globalStatsResponse.error,
+  error: globalStatsResponse.errorMessage,
     },
     {
       title: "Plantations",
@@ -185,7 +185,7 @@ export default function DashboardPage(): JSX.Element {
       description: "global_stats.total_plantations",
       icon: <Factory className="h-4 w-4 text-muted-foreground" />,
       loading: globalStatsResponse.loading,
-      error: globalStatsResponse.error,
+  error: globalStatsResponse.errorMessage,
     },
     {
       title: "Anomalies recensées",
@@ -195,7 +195,7 @@ export default function DashboardPage(): JSX.Element {
       description: "global_stats.total_anomalies",
       icon: <AlertTriangle className="h-4 w-4 text-muted-foreground" />,
       loading: globalStatsResponse.loading,
-      error: globalStatsResponse.error,
+  error: globalStatsResponse.errorMessage,
     },
     {
       title: "Taux anomalies surface",
@@ -207,7 +207,7 @@ export default function DashboardPage(): JSX.Element {
       description: "global_stats.taux_anomalies_surface",
       icon: <Target className="h-4 w-4 text-muted-foreground" />,
       loading: globalStatsResponse.loading,
-      error: globalStatsResponse.error,
+  error: globalStatsResponse.errorMessage,
     },
     {
       title: "Chevauchements",
@@ -217,7 +217,7 @@ export default function DashboardPage(): JSX.Element {
       description: "global_stats.nb_chevauchements",
       icon: <Layers className="h-4 w-4 text-muted-foreground" />,
       loading: globalStatsResponse.loading,
-      error: globalStatsResponse.error,
+  error: globalStatsResponse.errorMessage,
     },
   ];
 

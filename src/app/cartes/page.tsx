@@ -77,7 +77,7 @@ const GEOJSON_PATHS = {
   raw: "data/raw/parcelles.geojson",
 };
 
-export default function CartographyPage(): JSX.Element {
+export default function CartographyPage(): React.ReactNode {
   const cleanParcels = useApiResource<FeatureCollection>(GEOJSON_PATHS.clean);
   const rawParcels = useApiResource<FeatureCollection>(GEOJSON_PATHS.raw);
   const anomalies = useDisplayData<FeatureCollection>("anomalies_surface");

@@ -62,8 +62,8 @@ function FitBoundsControl({ data }: { data: FeatureCollection | null }) {
 export function ParcelleMap({
   geojsonPath = "data/parcelles_clean.geojson",
   height = 480,
-}: ParcelleMapProps): JSX.Element {
-  const { data, loading, error } =
+}: ParcelleMapProps): React.ReactNode {
+  const { data, loading, errorMessage } =
     useApiResource<FeatureCollection>(geojsonPath);
 
   const memoizedData = useMemo(() => data ?? null, [data]);
@@ -76,12 +76,12 @@ export function ParcelleMap({
           style={{ height }}
         />
       )}
-      {error && (
+      {errorMessage && (
         <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-          Impossible de charger la couche GeoJSON&nbsp;: {error}
+          Impossible de charger la couche GeoJSON&nbsp;: {errorMessage}
         </p>
       )}
-      {!loading && !memoizedData && !error ? (
+  {!loading && !memoizedData && !errorMessage ? (
         <div className="rounded-md border border-dashed border-muted-foreground/40 px-3 py-8 text-center text-sm text-muted-foreground">
           Aucun polygone disponible dans {geojsonPath}.
         </div>
@@ -124,13 +124,13 @@ export function ParcelleMap({
               layer.bindPopup(popupContent);
               layer.on({
                 mouseover: () => {
-                  layer.setStyle({
+                  (layer as unknown as L.Path).setStyle({
                     weight: 2,
                     fillOpacity: 0.3,
                   });
                 },
                 mouseout: () => {
-                  layer.setStyle(defaultStyle);
+                  (layer as unknown as L.Path).setStyle(defaultStyle);
                 },
               });
             }}

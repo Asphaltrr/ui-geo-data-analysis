@@ -20,7 +20,7 @@ type ApiResourceOptions<TPayload> = Omit<
 type ApiResourceResult<TPayload> = UseQueryResult<TPayload, Error> & {
   endpoint: string;
   loading: boolean;
-  error: string | null;
+  errorMessage: string | null;
 };
 
 const buildEndpoint = (path: string): string => {
@@ -58,6 +58,6 @@ export function useApiResource<TPayload = unknown>(
     ...query,
     endpoint,
     loading: query.isLoading,
-    error: query.error?.message ?? null,
+    errorMessage: query.error?.message ?? null,
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { JSX, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -20,7 +20,7 @@ export function StatCard({
   icon,
   loading,
   error,
-}: StatCardProps): JSX.Element {
+}: StatCardProps): React.ReactNode {
   return (
     <Card className="bg-card/80 backdrop-blur">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

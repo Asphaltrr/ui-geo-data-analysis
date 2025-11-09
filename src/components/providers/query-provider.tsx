@@ -7,7 +7,7 @@ export function QueryProvider({
   children,
 }: {
   children: React.ReactNode;
-}): JSX.Element {
+}): React.ReactNode {
   const [client] = useState(
     () =>
       new QueryClient({

@@ -59,18 +59,24 @@ export function AuthProvider({
   children,
 }: {
   children: React.ReactNode;
-}): JSX.Element {
-  const [user, setUser] = useState<AuthUser | null>(() => readSession());
+}): React.ReactNode {
+  // Start with null on the initial render so server and client markup match.
+  // Read the persisted session only after mount to avoid hydration mismatches.
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
 
+  // On mount, read persisted session and subscribe to storage events.
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
+    const handleStorage = () => setUser(readSession());
 
-    const handleStorage = () => {
+    // Read session once on client mount. Defer state updates to a microtask
+    // to avoid synchronous setState inside the effect (which can trigger
+    // cascading renders and trips the linter rule).
+    Promise.resolve().then(() => {
       setUser(readSession());
-    };
+      setLoading(false);
+    });
 
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
@@ -106,12 +112,12 @@ export function AuthProvider({
   const contextValue = useMemo<AuthContextValue>(
     () => ({
       user,
-      loading: false,
+      loading,
       authError,
       signIn,
       signOutUser,
     }),
-    [authError, signIn, signOutUser, user],
+    [authError, loading, signIn, signOutUser, user],
   );
 
   return (

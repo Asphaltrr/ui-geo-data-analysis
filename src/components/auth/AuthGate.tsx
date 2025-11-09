@@ -9,7 +9,7 @@ type AuthGateProps = {
   children: React.ReactNode;
 };
 
-export function AuthGate({ children }: AuthGateProps): JSX.Element {
+export function AuthGate({ children }: AuthGateProps): React.ReactNode {
   const { user, loading, authError, signIn } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

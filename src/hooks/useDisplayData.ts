@@ -20,7 +20,7 @@ type DisplayQueryOptions<TPayload> = Omit<
 type DisplayQueryResult<TPayload> = UseQueryResult<TPayload, Error> & {
   endpoint: string;
   loading: boolean;
-  error: string | null;
+  errorMessage: string | null;
 };
 
 export function useDisplayData<TPayload = unknown>(
@@ -51,6 +51,6 @@ export function useDisplayData<TPayload = unknown>(
     ...query,
     endpoint,
     loading: query.isLoading,
-    error: query.error?.message ?? null,
+    errorMessage: query.error?.message ?? null,
   };
 }

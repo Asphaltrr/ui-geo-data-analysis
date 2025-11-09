@@ -12,8 +12,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+// React types are available globally via @types/react
 
-export function UserMenu(): JSX.Element | null {
+export function UserMenu(): React.ReactNode | null {
   const { user, signOutUser } = useAuth();
 
   if (!user) {

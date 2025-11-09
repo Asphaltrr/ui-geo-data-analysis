@@ -127,7 +127,7 @@ export function MapView({
   legendItems,
   focusPoint,
   highlightCode,
-}: MapViewProps): JSX.Element {
+}: MapViewProps): React.ReactNode {
   const mapRef = useRef<L.Map | null>(null);
 
   const bounds = useMemo(() => {
@@ -166,6 +166,14 @@ export function MapView({
     return codesToCheck.includes(highlightCode.toLowerCase());
   };
 
+  function SetMapRef() {
+    const map = useMap();
+    useEffect(() => {
+      mapRef.current = map;
+    }, [map]);
+    return null;
+  }
+
   return (
     <div className="relative">
       <MapContainer
@@ -174,10 +182,8 @@ export function MapView({
         scrollWheelZoom
         style={{ height: 640, width: "100%" }}
         className="overflow-hidden rounded-xl border border-border shadow"
-        whenCreated={(map) => {
-          mapRef.current = map;
-        }}
       >
+        <SetMapRef />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
