@@ -240,19 +240,19 @@ export default function DashboardPage(): React.ReactNode {
     return [
       {
         label: "Anomalies surface",
-        value: snapshot.nb_anomalies_surface,
+        value: Number(snapshot.nb_anomalies_surface ?? 0),
       },
       {
         label: "Doublons producteurs",
-        value: snapshot.nb_doublons_producteurs,
+        value: Number(snapshot.nb_doublons_producteurs ?? 0),
       },
       {
         label: "Doublons parcelles",
-        value: snapshot.nb_doublons_parcelles,
+        value: Number(snapshot.nb_doublons_parcelles ?? 0),
       },
       {
         label: "Chevauchements",
-        value: snapshot.nb_chevauchements,
+        value: Number(snapshot.nb_chevauchements ?? 0),
       },
     ];
   }, [resumeEntries]);

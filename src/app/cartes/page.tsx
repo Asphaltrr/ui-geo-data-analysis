@@ -8,6 +8,7 @@ import { MapView, type MapViewData } from "@/app/cartes/MapView";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { useApiResource } from "@/hooks/useApiResource";
 import { useDisplayData } from "@/hooks/useDisplayData";
@@ -77,6 +78,8 @@ const GEOJSON_PATHS = {
   raw: "data/raw/parcelles.geojson",
 };
 
+const ALL_COOPS_VALUE = "__ALL_COOPS__";
+
 export default function CartographyPage(): React.ReactNode {
   const cleanParcels = useApiResource<FeatureCollection>(GEOJSON_PATHS.clean);
   const rawParcels = useApiResource<FeatureCollection>(GEOJSON_PATHS.raw);
@@ -89,7 +92,7 @@ export default function CartographyPage(): React.ReactNode {
   const [mode, setMode] = useState<"diagnostic" | "final">("diagnostic");
   const [layerVisibility, setLayerVisibility] =
     useState<LayerVisibility>(diagnosticVisibility);
-  const [selectedCoop, setSelectedCoop] = useState<string>("");
+  const [selectedCoop, setSelectedCoop] = useState<string>(ALL_COOPS_VALUE);
   const [searchTerm, setSearchTerm] = useState("");
   const [searchFeedback, setSearchFeedback] = useState<string | null>(null);
   const [focusPoint, setFocusPoint] = useState<[number, number] | null>(null);
@@ -150,7 +153,7 @@ export default function CartographyPage(): React.ReactNode {
         const props = feature.properties ?? {};
         const anomaliesValue = Number(props.taux_anomalies ?? 0);
         const coopMatches =
-          !selectedCoop ||
+          selectedCoop === ALL_COOPS_VALUE ||
           (props.cooperative &&
             String(props.cooperative).toLowerCase() ===
               selectedCoop.toLowerCase());
@@ -164,7 +167,7 @@ export default function CartographyPage(): React.ReactNode {
     coop: string,
   ): FeatureCollection | null => {
     if (!collection) return null;
-    if (!coop) return collection;
+    if (coop === ALL_COOPS_VALUE) return collection;
     return {
       type: "FeatureCollection",
       features: collection.features.filter((feature) => {
@@ -346,18 +349,21 @@ export default function CartographyPage(): React.ReactNode {
               <label className="text-xs uppercase text-muted-foreground">
                 Filtrer par coopérative
               </label>
-              <select
-                value={selectedCoop}
-                onChange={(event) => setSelectedCoop(event.target.value)}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
-              >
-                <option value="">Toutes les coopératives</option>
-                {producerOptions.map((coop) => (
-                  <option key={coop} value={coop}>
-                    {coop}
-                  </option>
-                ))}
-              </select>
+              <Select value={selectedCoop} onValueChange={setSelectedCoop}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Toutes les coopératives" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_COOPS_VALUE}>
+                    Toutes les coopératives
+                  </SelectItem>
+                  {producerOptions.map((coop) => (
+                    <SelectItem key={coop} value={coop}>
+                      {coop}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-2">

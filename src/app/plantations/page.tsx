@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureCollection, Geometry } from "geojson";
 import { Sprout, Layers3, AlertTriangle } from "lucide-react";
 
@@ -23,6 +24,8 @@ import {
   YAxis,
   Cell,
 } from "recharts";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useApiResource } from "@/hooks/useApiResource";
 import { useDisplayData } from "@/hooks/useDisplayData";
 
@@ -37,6 +40,7 @@ type SurfaceAnomalyRecord = {
 };
 
 const numberFormatter = new Intl.NumberFormat("fr-FR");
+const ALL_DEVIATIONS_VALUE = "__ALL_DEVIATIONS__";
 
 export default function PlantationsPage(): React.ReactNode {
   const cleanParcels =
@@ -47,17 +51,16 @@ export default function PlantationsPage(): React.ReactNode {
 
   const cleanCount = cleanParcels.data?.features?.length ?? 0;
   const rawCount = rawParcels.data?.features?.length ?? 0;
-  const anomalyRows = anomalies.data ?? [];
+  const anomalyRows = useMemo(
+    () => anomalies.data ?? [],
+    [anomalies.data],
+  );
   const averageDeviation =
     anomalyRows.reduce((acc, row) => acc + Math.abs(row.ecart_surface_pct ?? 0), 0) /
     (anomalyRows.length || 1);
 
-  const topEcart = [...anomalyRows]
-    .sort(
-      (a, b) =>
-        Math.abs(b.ecart_surface_pct ?? 0) - Math.abs(a.ecart_surface_pct ?? 0),
-    )
-    .slice(0, 10);
+  const [visibleTarget, setVisibleTarget] = useState(20);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const deviationBuckets = [
     { min: -100, max: -50, label: "−100 à −50%" },
@@ -98,20 +101,55 @@ export default function PlantationsPage(): React.ReactNode {
     calculee: { label: "Surface calculée", color: "var(--color-primary)" },
   } satisfies ChartConfig;
 
-  const topAbsoluteGap = anomalyRows
-    .map((row) => ({
-      code: row.code_plantation ?? "N.C.",
-      ecartHa: Math.abs(
-        (row.surface_calculee_ha ?? 0) - (row.superficie_cacao_ha ?? 0),
-      ),
-      signe: (row.surface_calculee_ha ?? 0) - (row.superficie_cacao_ha ?? 0),
-    }))
-    .sort((a, b) => b.ecartHa - a.ecartHa)
-    .slice(0, 12);
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [anomaliesOnly, setAnomaliesOnly] = useState(false);
+  const [maxEcart, setMaxEcart] = useState<number | null>(null);
 
-  const topGapConfig = {
-    ecartHa: { label: "Écart (ha)", color: "var(--color-primary)" },
-  } satisfies ChartConfig;
+  const filteredAnomalies = useMemo(() => {
+    const filtered = anomalyRows
+      .filter((row) => (anomaliesOnly ? row.anomalie_surface : true))
+      .filter((row) =>
+        maxEcart !== null
+          ? Math.abs(row.ecart_surface_pct ?? 0) <= maxEcart
+          : true,
+      );
+
+    return [...filtered].sort((a, b) => {
+      const diff =
+        Math.abs(a.ecart_surface_pct ?? 0) -
+        Math.abs(b.ecart_surface_pct ?? 0);
+      return sortOrder === "desc" ? -diff : diff;
+    });
+  }, [anomalyRows, anomaliesOnly, maxEcart, sortOrder]);
+
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target) return;
+    if (visibleTarget >= filteredAnomalies.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleTarget((prev) =>
+            Math.min(prev + 20, filteredAnomalies.length),
+          );
+        }
+      },
+      { rootMargin: "200px", threshold: 0.1 },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [filteredAnomalies.length, visibleTarget]);
+
+  const visibleAnomalies = useMemo(
+    () =>
+      filteredAnomalies.slice(
+        0,
+        Math.min(visibleTarget, filteredAnomalies.length),
+      ),
+    [filteredAnomalies, visibleTarget],
+  );
 
   return (
     <div className="space-y-6">
@@ -246,77 +284,108 @@ export default function PlantationsPage(): React.ReactNode {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Top écarts absolus (ha)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {topAbsoluteGap.length ? (
-              <ChartContainer config={topGapConfig} className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={topAbsoluteGap}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="code" tick={{ fill: "var(--muted-foreground)" }} />
-                    <YAxis tick={{ fill: "var(--muted-foreground)" }} />
-                    <ChartTooltip
-                      content={
-                        <ChartTooltipContent
-                          formatter={(value, _name, entry) =>
-                            `${Number(value).toFixed(2)} ha (${entry?.payload?.signe >= 0 ? "+" : "−"})`
-                          }
-                        />
-                      }
-                    />
-                    <Bar dataKey="ecartHa" radius={[4, 4, 0, 0]}>
-                      {topAbsoluteGap.map((row) => (
-                        <Cell
-                          key={row.code}
-                          fill={
-                            row.signe >= 0
-                              ? "var(--color-primary)"
-                              : "var(--color-destructive)"
-                          }
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </ChartContainer>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Aucun écart exploitable.
-              </p>
-            )}
-          </CardContent>
-        </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Top écarts de surface</CardTitle>
+          <CardTitle>Écarts de surface par plantation</CardTitle>
+          <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            <div className="min-w-[220px]">
+              <p className="text-xs font-semibold uppercase">
+                Tri par écart (%)
+              </p>
+              <Select
+                value={sortOrder}
+                onValueChange={(value: "asc" | "desc") => {
+                  setSortOrder(value);
+                  setVisibleTarget(20);
+                }}
+              >
+                <SelectTrigger className="h-8 w-full">
+                  <SelectValue placeholder="Tri décroissant" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="desc">
+                    Plus grands écarts d’abord
+                  </SelectItem>
+                  <SelectItem value="asc">
+                    Plus petits écarts d’abord
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="anomalies-only"
+                checked={anomaliesOnly}
+                onCheckedChange={(checked) => {
+                  setAnomaliesOnly(Boolean(checked));
+                  setVisibleTarget(20);
+                }}
+              />
+              <label htmlFor="anomalies-only">
+                Afficher uniquement les anomalies
+              </label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Select
+                value={maxEcart === null ? ALL_DEVIATIONS_VALUE : String(maxEcart)}
+                onValueChange={(value) => {
+                  setMaxEcart(
+                    value === ALL_DEVIATIONS_VALUE ? null : Number(value),
+                  );
+                  setVisibleTarget(20);
+                }}
+              >
+                <SelectTrigger className="h-8 w-[170px]">
+                  <SelectValue placeholder="Tous les écarts" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_DEVIATIONS_VALUE}>
+                    Tous les écarts
+                  </SelectItem>
+                  <SelectItem value="500">≤ 500%</SelectItem>
+                  <SelectItem value="200">≤ 200%</SelectItem>
+                  <SelectItem value="100">≤ 100%</SelectItem>
+                  <SelectItem value="50">≤ 50%</SelectItem>
+                </SelectContent>
+              </Select>
+              <span>Écart maximal affiché</span>
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Utilisez le défilement pour charger progressivement toutes les
+            parcelles classées par écart absolu.
+          </p>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent className="overflow-x-auto max-h-96">
           {anomalies.isLoading ? (
             <div className="h-32 animate-pulse rounded-md bg-muted" />
-          ) : topEcart.length ? (
+          ) : visibleAnomalies.length ? (
             <table className="min-w-full text-sm">
               <thead className="text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-2 py-2 text-left">Plantation</th>
                   <th className="px-2 py-2 text-left">Producteur</th>
                   <th className="px-2 py-2 text-left">Coop</th>
+                  <th className="px-2 py-2 text-right">Surface déclarée (ha)</th>
                   <th className="px-2 py-2 text-right">Surface calculée (ha)</th>
                   <th className="px-2 py-2 text-right">Écart (%)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {topEcart.map((row) => (
+                {visibleAnomalies.map((row) => (
                   <tr key={row.code_plantation}>
                     <td className="px-2 py-2 font-medium">
                       {row.code_plantation ?? "N.C."}
                     </td>
                     <td className="px-2 py-2">{row.code_producteur ?? "N.C."}</td>
                     <td className="px-2 py-2">{row.cooperative ?? "N.C."}</td>
+                    <td className="px-2 py-2 text-right">
+                      {row.superficie_cacao_ha
+                        ? Number(row.superficie_cacao_ha).toFixed(2)
+                        : "—"}
+                    </td>
                     <td className="px-2 py-2 text-right">
                       {row.surface_calculee_ha
                         ? Number(row.surface_calculee_ha).toFixed(2)
@@ -336,6 +405,7 @@ export default function PlantationsPage(): React.ReactNode {
               Aucune anomalie de surface n’est disponible.
             </p>
           )}
+          <div ref={loadMoreRef} className="h-6 w-full" aria-hidden="true" />
         </CardContent>
       </Card>
     </div>
