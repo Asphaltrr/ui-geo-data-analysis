@@ -27,10 +27,11 @@ type DataCleaningDataset = {
   rows_raw: number;
   rows_clean: number;
   rows_removed: number;
+  rows_removed_pct?: number;
   percent_retained: number;
   missing_values_raw?: number;
   missing_values_clean?: number;
-  missing_reduction?: number;
+  missing_values_reduction?: number;
   columns_added?: string[];
   columns_removed?: string[];
   columns_raw?: string[];
@@ -87,7 +88,7 @@ const rowComparisonData = datasets.map((dataset) => ({
   const retentionData = datasets.map((dataset) => ({
     dataset: dataset.dataset.replaceAll("_", " "),
     retention: dataset.percent_retained ?? 0,
-    missing: dataset.missing_reduction ?? 0,
+    missing: dataset.missing_values_reduction ?? 0,
   }));
 
   const columnChurnData = datasets.map((dataset) => ({
@@ -101,10 +102,13 @@ const rowComparisonData = datasets.map((dataset) => ({
     nettoye: { label: "Nettoyé", color: "var(--color-primary)" },
   } satisfies ChartConfig;
 
-  const retentionChartConfig = {
-    retention: { label: "Rétention (%)", color: "var(--color-primary)" },
-    missing: { label: "Δ Missing", color: "var(--color-destructive)" },
-  } satisfies ChartConfig;
+const retentionChartConfig = {
+  retention: { label: "Rétention (%)", color: "var(--color-primary)" },
+  missing: {
+    label: "Variation valeurs manquantes",
+    color: "var(--color-destructive)",
+  },
+} satisfies ChartConfig;
 
   const churnChartConfig = {
     ajoutees: { label: "Ajoutées", color: "var(--color-primary)" },
@@ -182,7 +186,7 @@ const rowComparisonData = datasets.map((dataset) => ({
 
           <Card>
             <CardHeader>
-              <CardTitle>Rétention & Missing</CardTitle>
+              <CardTitle>Rétention vs variation des valeurs manquantes</CardTitle>
             </CardHeader>
             <CardContent>
               <ChartContainer
@@ -205,7 +209,7 @@ const rowComparisonData = datasets.map((dataset) => ({
                           formatter={(value, name) =>
                             name === "retention"
                               ? `${Number(value).toFixed(1)} %`
-                              : numberFormatter.format(Number(value))
+                              : `${numberFormatter.format(Number(value))} valeurs`
                           }
                         />
                       }
@@ -295,7 +299,9 @@ const rowComparisonData = datasets.map((dataset) => ({
                   <th className="px-2 py-2 text-right">Brut</th>
                   <th className="px-2 py-2 text-right">Nettoyé</th>
                   <th className="px-2 py-2 text-right">Rétention</th>
-                  <th className="px-2 py-2 text-right">Missing Δ</th>
+                  <th className="px-2 py-2 text-right">
+                    Δ valeurs manquantes
+                  </th>
                   <th className="px-2 py-2 text-right">Colonnes +/-</th>
                 </tr>
               </thead>
@@ -318,12 +324,12 @@ const rowComparisonData = datasets.map((dataset) => ({
                     </td>
                     <td
                       className={`px-2 py-2 text-right ${
-                        (dataset.missing_reduction ?? 0) < 0
+                    (dataset.missing_values_reduction ?? 0) < 0
                           ? "text-destructive"
                           : "text-primary"
                       }`}
                     >
-                      {numberFormatter.format(dataset.missing_reduction ?? 0)}
+                      {numberFormatter.format(dataset.missing_values_reduction ?? 0)}
                     </td>
                     <td className="px-2 py-2 text-right text-muted-foreground">
                       +{dataset.columns_added?.length ?? 0} / -
@@ -361,7 +367,11 @@ const rowComparisonData = datasets.map((dataset) => ({
                 <AuditMetric label="Lignes nettoyées" value={dataset.rows_clean} />
                 <AuditMetric
                   label="Lignes supprimées"
-                  value={dataset.rows_removed}
+                  value={
+                    dataset.rows_removed_pct !== undefined
+                      ? `${numberFormatter.format(dataset.rows_removed)} (${dataset.rows_removed_pct.toFixed(2)} %)`
+                      : dataset.rows_removed
+                  }
                   highlight={dataset.rows_removed > 0}
                 />
                 <AuditMetric
@@ -371,11 +381,11 @@ const rowComparisonData = datasets.map((dataset) => ({
                   )}
                 />
                 <AuditMetric
-                  label="Missing (brut)"
+                  label="Valeurs manquantes (brut)"
                   value={dataset.missing_values_raw}
                 />
                 <AuditMetric
-                  label="Missing (clean)"
+                  label="Valeurs manquantes (nettoyé)"
                   value={dataset.missing_values_clean}
                   highlight={
                     (dataset.missing_values_clean ?? 0) >
@@ -383,9 +393,9 @@ const rowComparisonData = datasets.map((dataset) => ({
                   }
                 />
                 <AuditMetric
-                  label="Réduction missing"
-                  value={dataset.missing_reduction}
-                  highlight={(dataset.missing_reduction ?? 0) < 0}
+                  label="Réduction des valeurs manquantes"
+                  value={dataset.missing_values_reduction}
+                  highlight={(dataset.missing_values_reduction ?? 0) < 0}
                 />
                 {dataset.crs_raw || dataset.crs_clean ? (
                   <AuditMetric

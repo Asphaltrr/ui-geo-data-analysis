@@ -95,10 +95,18 @@ type DuplicateParcel = {
   code_producteur?: string;
 };
 
-type ParcelOverlap = {
-  id_1: string;
-  id_2: string;
-  pourcentage_chevauchement: number;
+type ChevauchementFeature = {
+  type: "Feature";
+  properties: {
+    id_1?: string;
+    id_2?: string;
+    pourcentage_chevauchement?: number;
+  };
+};
+
+type ChevauchementGeoJson = {
+  type: "FeatureCollection";
+  features: ChevauchementFeature[];
 };
 
 type DataCleaningDataset = {
@@ -152,7 +160,7 @@ export default function DashboardPage(): React.ReactNode {
   const duplicateParcelsResponse =
     useDisplayData<DuplicateParcel[]>("doublons_parcelles");
   const overlapsResponse =
-    useDisplayData<ParcelOverlap[]>("chevauchements_parcelles");
+    useDisplayData<ChevauchementGeoJson>("chevauchements_parcelles");
   const cleaningAuditResponse =
     useDisplayData<DataCleaningAudit>("data_cleaning_audit");
 
@@ -275,7 +283,7 @@ export default function DashboardPage(): React.ReactNode {
 
   const duplicateProducerCount = duplicateProducersResponse.data?.length ?? 0;
   const duplicateParcelCount = duplicateParcelsResponse.data?.length ?? 0;
-  const overlapCount = overlapsResponse.data?.length ?? 0;
+  const overlapCount = overlapsResponse.data?.features?.length ?? 0;
 
   const cleaningDatasets = useMemo(
     () => cleaningAuditResponse.data?.datasets ?? [],
@@ -283,8 +291,14 @@ export default function DashboardPage(): React.ReactNode {
   );
 
   const topOverlaps = useMemo(() => {
-    const overlaps = overlapsResponse.data ?? [];
-    return [...overlaps]
+    const overlaps = overlapsResponse.data?.features ?? [];
+    return overlaps
+      .map((feature) => ({
+        id_1: feature.properties?.id_1 ?? "N.C.",
+        id_2: feature.properties?.id_2 ?? "N.C.",
+        pourcentage_chevauchement:
+          feature.properties?.pourcentage_chevauchement ?? 0,
+      }))
       .sort(
         (a, b) =>
           (b.pourcentage_chevauchement ?? 0) -

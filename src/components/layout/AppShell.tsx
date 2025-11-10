@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState, type ComponentType } from "react";
 import {
-  ChartBar,
   ClipboardCheck,
   Layers,
   LayoutDashboard,

@@ -21,6 +21,8 @@ import {
   XAxis,
   YAxis,
   Cell,
+  LineChart,
+  Line,
 } from "recharts";
 import { useDisplayData } from "@/hooks/useDisplayData";
 
@@ -147,26 +149,20 @@ export default function ProducteursPage(): React.ReactNode {
         )
       : 1;
 
-  const anomalyRateData = rows
-    .map((row) => {
-      const code = row.code_producteur ?? "N.C.";
-      const anomaliesCount = anomalyRows.filter(
-        (item) => String(item.code_producteur ?? "") === code,
-      ).length;
-      const totalParcelles = row.nb_plantations_total ?? 0;
-      const rate =
-        totalParcelles > 0
-          ? (anomaliesCount / totalParcelles) * 100
-          : anomaliesCount > 0
-            ? 100
-            : 0;
-      return { code, anomaliesCount, rate };
-    })
-    .sort((a, b) => b.rate - a.rate)
-    .slice(0, 12);
+  const coherenceFactor = 10;
+  const coherenceData = rows
+    .map((row) => ({
+      code: row.code_producteur ?? "N.C.",
+      index:
+        100 -
+        ((row.taux_anomalies ?? 0) +
+          Math.abs(row.ecart_surface_total_ha ?? 0) * coherenceFactor),
+    }))
+    .sort((a, b) => b.index - a.index)
+    .slice(0, 20);
 
-  const anomalyRateConfig = {
-    rate: { label: "Taux d’anomalies (%)", color: "var(--color-primary)" },
+  const coherenceChartConfig = {
+    index: { label: "Indice de cohérence", color: "var(--color-primary)" },
   } satisfies ChartConfig;
 
   return (
@@ -310,35 +306,40 @@ export default function ProducteursPage(): React.ReactNode {
 
         <Card>
           <CardHeader>
-            <CardTitle>Taux d’anomalies par producteur</CardTitle>
+            <CardTitle>Indice de cohérence global</CardTitle>
           </CardHeader>
           <CardContent>
-            {anomalyRateData.length ? (
+            {coherenceData.length ? (
               <ChartContainer
-                config={anomalyRateConfig}
+                config={coherenceChartConfig}
                 className="h-[320px] w-full"
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={anomalyRateData}>
+                  <LineChart data={coherenceData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="code" tick={{ fill: "var(--muted-foreground)" }} />
-                    <YAxis tick={{ fill: "var(--muted-foreground)" }} />
+                    <YAxis tick={{ fill: "var(--muted-foreground)" }} domain={[0, 100]} />
                     <ChartTooltip
                       content={
                         <ChartTooltipContent
-                          formatter={(value, _name, entry) =>
-                            `${Number(value).toFixed(1)}% (${entry?.payload?.anomaliesCount ?? 0} parcelles)`
-                          }
+                          formatter={(value) => `${Number(value).toFixed(1)} / 100`}
                         />
                       }
                     />
-                    <Bar dataKey="rate" radius={[4, 4, 0, 0]} />
-                  </BarChart>
+                    <Line
+                      type="monotone"
+                      dataKey="index"
+                      stroke="var(--color-index)"
+                      strokeWidth={2}
+                      dot={false}
+                      activeDot={{ r: 4 }}
+                    />
+                  </LineChart>
                 </ResponsiveContainer>
               </ChartContainer>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Pas assez de données pour calculer les taux d’anomalies.
+                Pas assez de données pour calculer l’indice de cohérence.
               </p>
             )}
           </CardContent>
