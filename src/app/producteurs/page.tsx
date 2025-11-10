@@ -35,6 +35,7 @@ type ProducerRecord = {
   taux_anomalies?: number;
   surface_calculee_totale?: number;
   superficie_decl_totale?: number;
+  ecart_surface_total_ha?: number;
 };
 
 type AnomalyRecord = {

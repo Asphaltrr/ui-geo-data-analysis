@@ -416,7 +416,12 @@ function LegendControl({ items }: { items: LegendItem[] }) {
   const map = useMap();
 
   useEffect(() => {
-    const legend = L.control({ position: "bottomright" });
+    // `L.control`'s type can be difficult to call directly in some @types/leaflet
+    // versions. Create a tiny typed factory to avoid the "not callable" error
+    // without resorting to `any`.
+    type ControlFactory = (opts?: L.ControlOptions) => L.Control;
+    const createControl = (L.control as unknown as ControlFactory);
+    const legend = createControl({ position: "bottomright" });
 
     legend.onAdd = () => {
       const div = L.DomUtil.create(
@@ -457,7 +462,9 @@ function MiniMapControl() {
     miniMapContainer.style.height = "140px";
     miniMapContainer.style.boxShadow = "0 0 12px rgba(0,0,0,0.3)";
 
-    const control = L.control({ position: "bottomleft" });
+  type ControlFactory = (opts?: L.ControlOptions) => L.Control;
+  const createControl = (L.control as unknown as ControlFactory);
+  const control = createControl({ position: "bottomleft" });
     let miniMap: L.Map | null = null;
 
     control.onAdd = () => {
@@ -507,7 +514,9 @@ function ResetViewControl({ bounds }: { bounds: L.LatLngBounds | null }) {
       return;
     }
 
-    const control = L.control({ position: "topleft" });
+  type ControlFactory = (opts?: L.ControlOptions) => L.Control;
+  const createControl = (L.control as unknown as ControlFactory);
+  const control = createControl({ position: "topleft" });
 
     control.onAdd = () => {
       const button = L.DomUtil.create(
