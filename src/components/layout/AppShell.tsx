@@ -36,9 +36,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { API_BASE_URL } from "@/lib/apiBase";
 import Image from "next/image";
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = API_BASE_URL;
 const quickStatusLabels: Record<"idle" | "running" | "success" | "error", string> = {
   idle: "Prêt à lancer",
   running: "Pipeline en cours...",

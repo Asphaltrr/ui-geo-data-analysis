@@ -7,8 +7,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-const DEFAULT_API_BASE =
-  process.env.NEXT_PUBLIC_FASTAPI_URL ?? "http://localhost:8000";
+import { API_BASE_URL } from "@/lib/apiBase";
 
 type ApiResourceOptions<TPayload> = Omit<
   UseQueryOptions<TPayload, Error>,
@@ -28,7 +27,7 @@ const buildEndpoint = (path: string): string => {
     return path;
   }
 
-  const base = DEFAULT_API_BASE.replace(/\/$/, "");
+  const base = API_BASE_URL;
   const normalizedPath = path.replace(/^\//, "");
   return `${base}/${normalizedPath}`;
 };

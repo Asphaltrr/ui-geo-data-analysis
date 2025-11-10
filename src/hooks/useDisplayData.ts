@@ -7,8 +7,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-const DEFAULT_API_BASE =
-  process.env.NEXT_PUBLIC_FASTAPI_URL ?? "http://localhost:8000";
+import { API_BASE_URL } from "@/lib/apiBase";
 
 type DisplayQueryOptions<TPayload> = Omit<
   UseQueryOptions<TPayload, Error>,
@@ -28,7 +27,7 @@ export function useDisplayData<TPayload = unknown>(
   options?: DisplayQueryOptions<TPayload>,
 ): DisplayQueryResult<TPayload> {
   const endpoint = useMemo(
-    () => `${DEFAULT_API_BASE.replace(/\/$/, "")}/display/by-key/${key}`,
+    () => `${API_BASE_URL}/display/by-key/${key}`,
     [key],
   );
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { API_BASE_URL } from "@/lib/apiBase";
 import { cn } from "@/lib/utils";
 
 type StatusState =
@@ -19,7 +20,7 @@ type UploadAndRunProps = {
   framed?: boolean;
 };
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = API_BASE_URL;
 
 const statusMessages: Record<StatusState, string> = {
   idle: "",
