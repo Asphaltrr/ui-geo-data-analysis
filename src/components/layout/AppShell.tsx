@@ -17,6 +17,7 @@ import {
   Map,
   Menu,
   PlayCircle,
+  LogOut,
   Settings,
   Sprout,
   UploadCloud,
@@ -29,6 +30,14 @@ import { UserMenu } from "@/components/auth/UserMenu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { useAuth } from "@/components/auth/auth-provider";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -38,6 +47,7 @@ import {
 } from "@/components/ui/dialog";
 import { API_BASE_URL } from "@/lib/apiBase";
 import Image from "next/image";
+import { useTheme } from "next-themes";
 
 const API_BASE = API_BASE_URL;
 const quickStatusLabels: Record<"idle" | "running" | "success" | "error", string> = {
@@ -105,6 +115,13 @@ const isItemActive = (pathname: string, item: NavLink): boolean => {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { resolvedTheme } = useTheme();
+  const { signOutUser } = useAuth();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pipelineDialogOpen, setPipelineDialogOpen] = useState(false);
   const [quickRunDialogOpen, setQuickRunDialogOpen] = useState(false);
@@ -247,8 +264,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="hidden h-full w-64 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar/95 text-sidebar-foreground md:flex">
         <div className="flex items-center gap-2 border-b border-sidebar-border px-6 py-5 text-lg font-semibold">
-          <Image alt="logo" src={"logo.svg"} width={40} height={40} />
-          mmanuel
+          {/* Select logo variant according to resolved theme. Default to dark-on-light (logo-b) until mounted. */}
+          <Image
+            alt="logo"
+            src={mounted && resolvedTheme === "dark" ? "logo-w.svg" : "logo-b.svg"}
+            width={40}
+            height={40}
+          />
+          <span className="font-black">OCEAN</span>
         </div>
         <nav className="flex flex-1 flex-col gap-4 px-3 py-4">
           {renderNavSections()}
@@ -263,10 +286,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden">
           <div className="h-full w-72 max-w-[80%] bg-sidebar text-sidebar-foreground shadow-xl">
             <div className="flex items-center justify-between border-b border-sidebar-border px-4 py-4">
-              <div className="flex items-center gap-2 font-semibold">
-                <Layers className="h-5 w-5 text-sidebar-primary" />
-                GeoData Analyst
-              </div>
+        <div className="flex items-center gap-2 border-sidebar-border px-6 py-5 text-lg font-semibold">
+          {/* Select logo variant according to resolved theme. Default to dark-on-light (logo-b) until mounted. */}
+          <Image
+            alt="logo"
+            src={mounted && resolvedTheme === "dark" ? "logo-w.svg" : "logo-b.svg"}
+            width={40}
+            height={40}
+          />
+          <span className="font-black">OCEAN</span>
+        </div>
               <Button
                 type="button"
                 variant="ghost"
@@ -297,7 +326,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <Dialog open={quickRunDialogOpen} onOpenChange={handleQuickDialogChange}>
+            <div className="hidden md:flex items-center gap-3">
+              <Dialog open={quickRunDialogOpen} onOpenChange={handleQuickDialogChange}>
               <DialogTrigger asChild>
                 <Button
                   type="button"
@@ -376,18 +406,69 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <UploadAndRun className="w-full max-w-none" framed={false} showHeading={false} />
               </DialogContent>
             </Dialog>
-            <ThemeToggle />
-            <UserMenu />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="md:hidden"
-              aria-label="Ouvrir le menu"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
+              <ThemeToggle />
+              <UserMenu />
+            </div>
+
+            {/* Mobile: collapse topbar actions into a single dropdown */}
+            <div className="flex md:hidden items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="ghost" size="icon" aria-label="Ouvrir le menu actions">
+                    <Menu className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setSidebarOpen(true);
+                      }}
+                    >
+                      <Menu className="h-4 w-4 mr-2" />
+                      Ouvrir le menu
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        handleQuickRunClick();
+                      }}
+                    >
+                      <PlayCircle className="h-4 w-4 mr-2" />
+                      Lancer le pipeline
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setPipelineDialogOpen(true);
+                      }}
+                    >
+                      <UploadCloud className="h-4 w-4 mr-2" />
+                      Importer les fichiers
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuItem>
+                      <Settings className="h-4 w-4 mr-2" />
+                      <div className="flex items-center gap-2">
+                        <span>Thème</span>
+                        <ThemeToggle />
+                      </div>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        void signOutUser();
+                      }}
+                    >
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Déconnexion
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </header>
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-muted/30 px-4 py-6 md:px-8">
