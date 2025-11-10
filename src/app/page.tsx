@@ -389,7 +389,7 @@ export default function DashboardPage(): React.ReactNode {
           <CardHeader>
             <CardTitle>Flux API surveillés</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 max-h-96 overflow-auto">
             <p className="text-sm text-muted-foreground">
               Chaque flux provient de <code className="font-mono text-xs">/display/by-key</code>
               . Les données sont rechargées automatiquement.

@@ -40,7 +40,6 @@ const navigationSections: NavSection[] = [
   {
     label: "Qualité & audit",
     links: [
-      { title: "Analyses", href: "/analyses", icon: ChartBar },
       { title: "Audit nettoyage", href: "/audit", icon: ClipboardCheck },
     ],
   },
