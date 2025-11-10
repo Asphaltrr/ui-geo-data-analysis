@@ -2,23 +2,49 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState, type ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
 import {
   ClipboardCheck,
   Layers,
   LayoutDashboard,
   Map,
   Menu,
+  PlayCircle,
   Settings,
   Sprout,
+  UploadCloud,
   Users2,
   X,
 } from "lucide-react";
 
+import UploadAndRun from "@/app/dashboard/UploadAndRun";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import Image from "next/image";
+
+const API_BASE = "http://localhost:8000";
+const quickStatusLabels: Record<"idle" | "running" | "success" | "error", string> = {
+  idle: "Prêt à lancer",
+  running: "Pipeline en cours...",
+  success: "Pipeline exécuté avec succès",
+  error: "Erreur lors de l'exécution",
+};
 
 type NavLink = {
   title: string;
@@ -79,8 +105,108 @@ const isItemActive = (pathname: string, item: NavLink): boolean => {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pipelineDialogOpen, setPipelineDialogOpen] = useState(false);
+  const [quickRunDialogOpen, setQuickRunDialogOpen] = useState(false);
+  const [quickRunStatus, setQuickRunStatus] = useState<
+    "idle" | "running" | "success" | "error"
+  >("idle");
+  const [quickRunError, setQuickRunError] = useState<string | null>(null);
+  const [quickRunLogs, setQuickRunLogs] = useState<string[]>([]);
+  const [quickRunProgress, setQuickRunProgress] = useState<number | null>(null);
+  const quickRunLogRef = useRef<HTMLDivElement | null>(null);
 
   const currentTitle = useMemo(() => getCurrentTitle(pathname), [pathname]);
+
+  useEffect(() => {
+    if (quickRunLogRef.current) {
+      quickRunLogRef.current.scrollTop = quickRunLogRef.current.scrollHeight;
+    }
+  }, [quickRunLogs]);
+
+  const appendQuickLog = useCallback((line: string) => {
+    setQuickRunLogs((prev) => [...prev, line]);
+    const match = line.match(/\[PROGRESS\]\s*Step\s+(\d+)\/(\d+)/i);
+    if (match) {
+      const current = Number(match[1]);
+      const total = Number(match[2]);
+      if (total > 0) {
+        setQuickRunProgress(Math.min(100, Math.round((current / total) * 100)));
+      }
+    }
+  }, []);
+
+  const startQuickRun = useCallback(async () => {
+    setQuickRunStatus("running");
+    setQuickRunError(null);
+    setQuickRunLogs([]);
+    setQuickRunProgress(null);
+    try {
+      const response = await fetch(`${API_BASE}/run-pipeline`, { method: "POST" });
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || "Erreur inconnue");
+      }
+      if (!response.body) {
+        throw new Error("Flux de logs indisponible");
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      const processChunk = (chunk: string) => {
+        const lines = chunk.split("\n");
+        let payload = "";
+        for (const line of lines) {
+          if (line.startsWith("data:")) {
+            payload += `${line.slice(5).trim()}\n`;
+          }
+        }
+        if (payload.trim()) {
+          payload
+            .trim()
+            .split("\n")
+            .forEach((entry) => appendQuickLog(entry));
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary !== -1) {
+          const chunk = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          processChunk(chunk);
+          boundary = buffer.indexOf("\n\n");
+        }
+      }
+
+      if (buffer.trim()) {
+        processChunk(buffer);
+      }
+
+      setQuickRunStatus("success");
+    } catch (error) {
+      setQuickRunStatus("error");
+      setQuickRunError(error instanceof Error ? error.message : "Erreur inattendue");
+    }
+  }, [appendQuickLog]);
+
+  const handleQuickRunClick = () => {
+    setQuickRunDialogOpen(true);
+    startQuickRun();
+  };
+
+  const handleQuickDialogChange = (open: boolean) => {
+    setQuickRunDialogOpen(open);
+    if (!open && quickRunStatus !== "running") {
+      setQuickRunStatus("idle");
+      setQuickRunLogs([]);
+      setQuickRunProgress(null);
+      setQuickRunError(null);
+    }
+  };
 
   const renderNavSections = (onNavigate?: () => void) =>
     navigationSections.map((section) => (
@@ -121,7 +247,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden h-full w-64 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar/95 text-sidebar-foreground md:flex">
         <div className="flex items-center gap-2 border-b border-sidebar-border px-6 py-5 text-lg font-semibold">
           <Image alt="logo" src={"logo.svg"} width={40} height={40} />
-          Manu Geo Data
+          mmanuel
         </div>
         <nav className="flex flex-1 flex-col gap-4 px-3 py-4">
           {renderNavSections()}
@@ -170,6 +296,85 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <Dialog open={quickRunDialogOpen} onOpenChange={handleQuickDialogChange}>
+              <DialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="gap-2"
+                  disabled={quickRunStatus === "running"}
+                  onClick={handleQuickRunClick}
+                >
+                  <PlayCircle className="h-4 w-4" />
+                  <span className="hidden sm:inline">Lancer le pipeline</span>
+                  <span className="sm:hidden">Pipeline</span>
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                  <DialogTitle>Exécution rapide du pipeline</DialogTitle>
+                  <DialogDescription>
+                    Cette action lance immédiatement l’ensemble des scripts FastAPI.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 overflow-auto  text-sm">
+                  <p className="font-medium text-foreground">
+                    {quickStatusLabels[quickRunStatus]}
+                  </p>
+                  {quickRunError ? (
+                    <p className="text-xs text-destructive">{quickRunError}</p>
+                  ) : null}
+                  {quickRunProgress !== null ? (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs uppercase tracking-wide text-muted-foreground">
+                        <span>Progression</span>
+                        <span>{quickRunProgress}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all"
+                          style={{ width: `${quickRunProgress}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                  <div
+                    ref={quickRunLogRef}
+                    className="h-64 overflow-auto wrounded-md border border-border bg-background/60 p-3 font-mono text-xs"
+                  >
+                    {quickRunLogs.length ? (
+                      quickRunLogs.map((line, index) => (
+                        <p key={`${line}-${index}`} className="whitespace-pre-wrap">
+                          {line}
+                        </p>
+                      ))
+                    ) : (
+                      <p className="text-muted-foreground">
+                        Les journaux en direct s’afficheront ici.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
+            <Dialog open={pipelineDialogOpen} onOpenChange={setPipelineDialogOpen}>
+              <DialogTrigger asChild>
+                <Button type="button" className="gap-2">
+                  <UploadCloud className="h-4 w-4" />
+                  <span className="hidden sm:inline">Upload & pipeline</span>
+                  <span className="sm:hidden">Upload</span>
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                  <DialogTitle>Importer les fichiers bruts</DialogTitle>
+                  <DialogDescription>
+                    Téléchargez les données Excel et GeoJSON puis exécutez le pipeline FastAPI.
+                  </DialogDescription>
+                </DialogHeader>
+                <UploadAndRun className="w-full max-w-none" framed={false} showHeading={false} />
+              </DialogContent>
+            </Dialog>
             <ThemeToggle />
             <UserMenu />
             <Button
