@@ -125,6 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pipelineDialogOpen, setPipelineDialogOpen] = useState(false);
   const [quickRunDialogOpen, setQuickRunDialogOpen] = useState(false);
+  const [purgeDialogOpen, setPurgeDialogOpen] = useState(false);
   const [quickRunStatus, setQuickRunStatus] = useState<
     "idle" | "running" | "success" | "error"
   >("idle");
@@ -132,6 +133,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [quickRunLogs, setQuickRunLogs] = useState<string[]>([]);
   const [quickRunProgress, setQuickRunProgress] = useState<number | null>(null);
   const quickRunLogRef = useRef<HTMLDivElement | null>(null);
+  const [purgeStatus, setPurgeStatus] = useState<"idle" | "running" | "success" | "error">("idle");
+  const [purgeError, setPurgeError] = useState<string | null>(null);
+  const [purgeLogs, setPurgeLogs] = useState<string[]>([]);
+  const purgeLogRef = useRef<HTMLDivElement | null>(null);
 
   const currentTitle = useMemo(() => getCurrentTitle(pathname), [pathname]);
 
@@ -151,6 +156,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setQuickRunProgress(Math.min(100, Math.round((current / total) * 100)));
       }
     }
+  }, []);
+
+  const appendPurgeLog = useCallback((line: string) => {
+    setPurgeLogs((prev) => [...prev, line]);
   }, []);
 
   const startQuickRun = useCallback(async () => {
@@ -210,6 +219,79 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setQuickRunError(error instanceof Error ? error.message : "Erreur inattendue");
     }
   }, [appendQuickLog]);
+
+  const purgeStatusLabels: Record<typeof purgeStatus, string> = {
+    idle: "Prêt à purger",
+    running: "Purge en cours...",
+    success: "Purge terminée",
+    error: "Erreur lors de la purge",
+  };
+
+  const startPurge = useCallback(async () => {
+    setPurgeStatus("running");
+    setPurgeError(null);
+    setPurgeLogs([]);
+    try {
+      const response = await fetch(`${API_BASE}/purge-data`, { method: "POST" });
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || "Erreur inconnue");
+      }
+      if (!response.body) {
+        throw new Error("Flux de logs indisponible");
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      const processChunk = (chunk: string) => {
+        // SSE lines are prefixed with `data:`; strip and push lines
+        const lines = chunk.split("\n");
+        for (const line of lines) {
+          if (line.startsWith("data:")) {
+            const payload = line.slice(5).trim();
+            if (payload) appendPurgeLog(payload);
+          }
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary !== -1) {
+          const chunk = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          processChunk(chunk);
+          boundary = buffer.indexOf("\n\n");
+        }
+      }
+
+      if (buffer.trim()) {
+        processChunk(buffer);
+      }
+
+      setPurgeStatus("success");
+    } catch (error) {
+      setPurgeStatus("error");
+      setPurgeError(error instanceof Error ? error.message : "Erreur inattendue");
+    }
+  }, [appendPurgeLog]);
+
+  const handlePurgeClick = () => {
+    setPurgeDialogOpen(true);
+    startPurge();
+  };
+
+  const handlePurgeDialogChange = (open: boolean) => {
+    setPurgeDialogOpen(open);
+    if (!open && purgeStatus !== "running") {
+      setPurgeStatus("idle");
+      setPurgeLogs([]);
+      setPurgeError(null);
+    }
+  };
 
   const handleQuickRunClick = () => {
     setQuickRunDialogOpen(true);
@@ -388,6 +470,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </DialogContent>
             </Dialog>
+              
             <Dialog open={pipelineDialogOpen} onOpenChange={setPipelineDialogOpen}>
               <DialogTrigger asChild>
                 <Button type="button" className="gap-2">
@@ -404,6 +487,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </DialogDescription>
                 </DialogHeader>
                 <UploadAndRun className="w-full max-w-none" framed={false} showHeading={false} />
+              </DialogContent>
+            </Dialog>
+            <Dialog open={purgeDialogOpen} onOpenChange={handlePurgeDialogChange}>
+              <DialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="gap-2"
+                  disabled={purgeStatus === "running"}
+                  onClick={handlePurgeClick}
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M8 6v14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>
+                  <span className="hidden sm:inline">Réinitialiser les données</span>
+                  <span className="sm:hidden">Reset</span>
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                  <DialogTitle>Réinitialisation des données</DialogTitle>
+                  <DialogDescription>
+                    Cette action supprimera les fichiers dans les répertoires de données. Les journaux s’afficheront en direct ci-dessous.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 overflow-auto text-sm">
+                  <p className="font-medium text-foreground">{purgeStatusLabels[purgeStatus]}</p>
+                  {purgeError ? <p className="text-xs text-destructive">{purgeError}</p> : null}
+                  <div ref={purgeLogRef} className="h-64 overflow-auto rounded-md border border-border bg-background/60 p-3 font-mono text-xs">
+                    {purgeLogs.length ? (
+                      purgeLogs.map((line, index) => (
+                        <p key={`${line}-${index}`} className="whitespace-pre-wrap">{line}</p>
+                      ))
+                    ) : (
+                      <p className="text-muted-foreground">Les journaux de purge s’afficheront ici.</p>
+                    )}
+                  </div>
+                </div>
               </DialogContent>
             </Dialog>
               <ThemeToggle />
@@ -454,6 +573,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <span>Thème</span>
                         <ThemeToggle />
                       </div>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        handlePurgeClick();
+                      }}
+                    >
+                      <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M8 6v14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>
+                      Réinitialiser les données
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
